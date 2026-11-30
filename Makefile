@@ -36,6 +36,10 @@ ifeq ("$(wildcard $(VALKEY_ROOT))","")
     $(error Please provide the VALKEY_ROOT variable pointing to the Valkey source code)
 endif
 
+ifeq ("$(wildcard $(VALKEY_ROOT)/docs/topics)","")
+    $(error $(VALKEY_ROOT)/docs/topics not found: VALKEY_ROOT must be a Valkey version that has its docs in docs/)
+endif
+
 ifeq ("$(wildcard $(VALKEY_BLOOM_ROOT))","")
     $(info Valkey bloom variable pointed to nothing, skipping bloom filter commands and topics)
 endif
