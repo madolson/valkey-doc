@@ -101,12 +101,6 @@ jobs:
         repository: valkey-io/valkey-ldap
         path: valkey-ldap
 
-    - name: Checkout valkey-bundle
-      uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
-      with:
-        repository: valkey-io/valkey-bundle
-        path: valkey-bundle
-
     - name: Checkout valkey-json
       uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
       with:
@@ -133,7 +127,6 @@ jobs:
              VALKEY_SEARCH_ROOT=$GITHUB_WORKSPACE/valkey-search \
              VALKEY_LARGE_OBJECT_ROOT=$GITHUB_WORKSPACE/valkey-large-object \
              VALKEY_LDAP_ROOT=$GITHUB_WORKSPACE/valkey-ldap     \
-             VALKEY_BUNDLE_ROOT=$GITHUB_WORKSPACE/valkey-bundle \
               -j;
 
     - name: Verify man pages build

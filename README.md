@@ -5,6 +5,8 @@ Valkey's are in [`docs/`](https://github.com/valkey-io/valkey/tree/unstable/docs
 in [valkey-io/valkey](https://github.com/valkey-io/valkey), which also explains
 how to write them.
 Each module's are in `docs/` in the module's repository.
+The [Valkey Bundle](topics/valkey-bundle.md) page stays here, in `topics/`,
+with its menu entry in `modules-nav/valkey-bundle.yml`.
 
 This repo builds the man pages from those repositories, and holds data for the
 website: the clients, modules, libraries and tools listed below.
@@ -17,7 +19,7 @@ This repo comes with a Makefile to build and install man pages.
 make VALKEY_ROOT=path/to/valkey VALKEY_BLOOM_ROOT=path/to/valkey-bloom              \
      VALKEY_JSON_ROOT=path/to/valkey-json VALKEY_SEARCH_ROOT=path/to/valkey-search  \
      VALKEY_LARGE_OBJECT_ROOT=path/to/valkey-large-object                           \
-     VALKEY_LDAP_ROOT=path/to/valkey-ldap VALKEY_BUNDLE_ROOT=path/to/valkey-bundle
+     VALKEY_LDAP_ROOT=path/to/valkey-ldap
 sudo make install INSTALL_MAN_DIR=/usr/local/share/man
 ```
 

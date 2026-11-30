@@ -13,7 +13,6 @@ VALKEY_JSON_ROOT ?= ../valkey-json
 VALKEY_SEARCH_ROOT ?= ../valkey-search
 VALKEY_LARGE_OBJECT_ROOT ?= ../valkey-large-object
 VALKEY_LDAP_ROOT ?= ../valkey-ldap
-VALKEY_BUNDLE_ROOT ?= ../valkey-bundle
 
 # Where to install man pages
 INSTALL_MAN_DIR ?= /usr/local/share/man
@@ -60,10 +59,6 @@ ifeq ("$(wildcard $(VALKEY_LDAP_ROOT))","")
     $(info Valkey LDAP variable pointed to nothing, skipping valkey-ldap topics)
 endif
 
-ifeq ("$(wildcard $(VALKEY_BUNDLE_ROOT))","")
-    $(info Valkey Bundle variable pointed to nothing, skipping valkey-bundle topics)
-endif
-
 ifeq ("$(shell which ruby)","")
     $(info Ruby not found, skipping the module API reference)
 endif
@@ -91,12 +86,13 @@ endif
 # ---- Source files ----
 
 doc_roots = $(VALKEY_ROOT) $(VALKEY_BLOOM_ROOT) $(VALKEY_JSON_ROOT) $(VALKEY_SEARCH_ROOT) \
-            $(VALKEY_LARGE_OBJECT_ROOT) $(VALKEY_LDAP_ROOT) $(VALKEY_BUNDLE_ROOT)
+            $(VALKEY_LARGE_OBJECT_ROOT) $(VALKEY_LDAP_ROOT)
 
-# The files in every repo's docs/$(1)/, named $(1)/<file>.
-docs_in = $(sort $(foreach root,$(doc_roots),$(patsubst $(root)/docs/%,%,$(wildcard $(root)/docs/$(1)/*))))
-# The file for $(1), e.g. topics/index.md: the first repo's docs/$(1), else the generated $(BUILD_DIR)/$(1).
-doc_path = $(firstword $(wildcard $(doc_roots:%=%/docs/$(1))) $(BUILD_DIR)/$(1))
+# The files in every repo's docs/$(1)/ and in this repo's $(1)/, named $(1)/<file>.
+docs_in = $(sort $(foreach root,$(doc_roots),$(patsubst $(root)/docs/%,%,$(wildcard $(root)/docs/$(1)/*))) $(wildcard $(1)/*))
+# The file for $(1), e.g. topics/index.md: the first repo's docs/$(1), else this repo's $(1),
+# else the generated $(BUILD_DIR)/$(1).
+doc_path = $(firstword $(wildcard $(doc_roots:%=%/docs/$(1)) $(1)) $(BUILD_DIR)/$(1))
 
 # The module API reference is generated from valkey's src/module.c.
 ifneq ("$(shell which ruby)","")
