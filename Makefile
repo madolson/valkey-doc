@@ -6,12 +6,13 @@
 VERSION ?= 9.2.0
 DATE ?= 2026-11-19
 
-# Path to the code repo.
+# Paths to the code repos. Each one has its pages in docs/commands/ and docs/topics/.
 VALKEY_ROOT ?= ../valkey
 VALKEY_BLOOM_ROOT ?= ../valkey-bloom
 VALKEY_JSON_ROOT ?= ../valkey-json
 VALKEY_SEARCH_ROOT ?= ../valkey-search
 VALKEY_LARGE_OBJECT_ROOT ?= ../valkey-large-object
+VALKEY_LDAP_ROOT ?= ../valkey-ldap
 
 # Where to install man pages
 INSTALL_MAN_DIR ?= /usr/local/share/man
@@ -34,20 +35,32 @@ ifeq ("$(wildcard $(VALKEY_ROOT))","")
     $(error Please provide the VALKEY_ROOT variable pointing to the Valkey source code)
 endif
 
+ifeq ("$(wildcard $(VALKEY_ROOT)/docs/topics)","")
+    $(error $(VALKEY_ROOT)/docs/topics not found: VALKEY_ROOT must be a Valkey version that has its docs in docs/)
+endif
+
 ifeq ("$(wildcard $(VALKEY_BLOOM_ROOT))","")
-    $(info Valkey bloom variable pointed to nothing, skipping bloom filter commands)
+    $(info Valkey bloom variable pointed to nothing, skipping bloom filter commands and topics)
 endif
 
 ifeq ("$(wildcard $(VALKEY_JSON_ROOT))","")
-    $(info Valkey JSON variable pointed to nothing, skipping valkey-json commands)
+    $(info Valkey JSON variable pointed to nothing, skipping valkey-json commands and topics)
 endif
 
 ifeq ("$(wildcard $(VALKEY_SEARCH_ROOT))","")
-    $(info Valkey Search variable pointed to nothing, skipping valkey-search commands)
+    $(info Valkey Search variable pointed to nothing, skipping valkey-search commands and topics)
 endif
 
 ifeq ("$(wildcard $(VALKEY_LARGE_OBJECT_ROOT))","")
-    $(info Valkey Large Object variable pointed to nothing, skipping valkey-large-object commands)
+    $(info Valkey Large Object variable pointed to nothing, skipping valkey-large-object commands and topics)
+endif
+
+ifeq ("$(wildcard $(VALKEY_LDAP_ROOT))","")
+    $(info Valkey LDAP variable pointed to nothing, skipping valkey-ldap topics)
+endif
+
+ifeq ("$(shell which ruby)","")
+    $(info Ruby not found, skipping the module API reference)
 endif
 
 ifeq ("$(shell which pandoc)","")
@@ -72,7 +85,21 @@ endif
 
 # ---- Source files ----
 
-documented_commands = $(wildcard commands/*.md)
+doc_roots = $(VALKEY_ROOT) $(VALKEY_BLOOM_ROOT) $(VALKEY_JSON_ROOT) $(VALKEY_SEARCH_ROOT) \
+            $(VALKEY_LARGE_OBJECT_ROOT) $(VALKEY_LDAP_ROOT)
+
+# The files in every repo's docs/$(1)/ and in this repo's $(1)/, named $(1)/<file>.
+docs_in = $(sort $(foreach root,$(doc_roots),$(patsubst $(root)/docs/%,%,$(wildcard $(root)/docs/$(1)/*))) $(wildcard $(1)/*))
+# The file for $(1), e.g. topics/index.md: the first repo's docs/$(1), else this repo's $(1),
+# else the generated $(BUILD_DIR)/$(1).
+doc_path = $(firstword $(wildcard $(doc_roots:%=%/docs/$(1)) $(1)) $(BUILD_DIR)/$(1))
+
+# The module API reference is generated from valkey's src/module.c.
+ifneq ("$(shell which ruby)","")
+    generated_topics = topics/modules-api-ref.md
+endif
+
+documented_commands = $(filter %.md,$(call docs_in,commands))
 commands_json_files = $(wildcard $(VALKEY_ROOT)/src/commands/*.json)
 
 bloom_commands_json_files = $(wildcard $(VALKEY_BLOOM_ROOT)/src/commands/*.json)
@@ -85,7 +112,7 @@ existing_commands = $(commands_json_files:$(VALKEY_ROOT)/src/commands/%.json=com
                     $(valkey_search_commands_json_files:$(VALKEY_SEARCH_ROOT)/src/commands/%.json=commands/%.md) \
                     $(valkey_large_object_commands_json_files:$(VALKEY_LARGE_OBJECT_ROOT)/src/commands/%.json=commands/%.md)
 
-topics   = $(wildcard topics/*)
+topics   = $(call docs_in,topics) $(generated_topics)
 commands = $(filter $(existing_commands),$(documented_commands))
 
 topics_md   = $(filter %.md,$(topics))
@@ -107,6 +134,14 @@ $(BUILD_DIR)/.commands-per-group.json: $(VALKEY_ROOT)/src/commands/. utils/build
 $(BUILD_DIR):
 	mkdir -p $@
 
+$(BUILD_DIR)/topics/modules-api-ref.md: $(VALKEY_ROOT)/src/module.c $(VALKEY_ROOT)/utils/generate-module-api-doc.rb
+	mkdir -p $(@D)
+	cd $(VALKEY_ROOT) && ruby utils/generate-module-api-doc.rb > $(abspath $@~~)
+	mv $@~~ $@
+
+# The rules below find their sources with doc_path.
+.SECONDEXPANSION:
+
 # ---- Pre-processed markdown files (make md) ----
 
 md_topics_dir = $(MD_DIR)/topics
@@ -122,19 +157,19 @@ md_targets = $(md_topics) $(md_commands) $(md_commands_dir)/index.md
 $(md_topics_dir) $(md_commands_dir):
 	mkdir -p $@
 
-$(md_topics_dir)/%.md: topics/%.md utils/preprocess-markdown.py | $(md_topics_dir)
+$(md_topics_dir)/%.md: $$(call doc_path,topics/$$*.md) utils/preprocess-markdown.py | $(md_topics_dir)
 	utils/preprocess-markdown.py $< > $@
-$(md_topics_dir)/%.png: topics/%.png | $(md_topics_dir)
+$(md_topics_dir)/%.png: $$(call doc_path,topics/$$*.png) | $(md_topics_dir)
 	cp $< $@
-$(md_topics_dir)/%.gif: topics/%.gif | $(md_topics_dir)
+$(md_topics_dir)/%.gif: $$(call doc_path,topics/$$*.gif) | $(md_topics_dir)
 	cp $< $@
 
-$(md_commands_dir)/index.md: $(BUILD_DIR)/.commands-per-group.json groups.json utils/build-command-index.py | $(md_commands_dir)
+$(md_commands_dir)/index.md: $(BUILD_DIR)/.commands-per-group.json $(VALKEY_ROOT)/docs/groups.json utils/build-command-index.py | $(md_commands_dir)
 	utils/build-command-index.py --suffix .md \
-	 --groups-json groups.json \
+	 --groups-json $(VALKEY_ROOT)/docs/groups.json \
 	 --commands-per-group-json $(BUILD_DIR)/.commands-per-group.json > $@
 
-$(md_commands_dir)/%.md: commands/%.md $(VALKEY_ROOT)/src/commands/%.json $(BUILD_DIR)/.commands-per-group.json \
+$(md_commands_dir)/%.md: $$(call doc_path,commands/$$*.md) $(VALKEY_ROOT)/src/commands/%.json $(BUILD_DIR)/.commands-per-group.json \
                          utils/preprocess-markdown.py utils/command_syntax.py
 	utils/preprocess-markdown.py --page-type command \
 	 --commands-per-group-json $(BUILD_DIR)/.commands-per-group.json \
@@ -156,19 +191,19 @@ html_targets = $(html_topics) $(html_topics_pics) $(html_commands) $(html_comman
 $(html_topics_dir) $(html_commands_dir):
 	mkdir -p $@
 
-$(html_topics_dir)/%.html: topics/%.md utils/preprocess-markdown.py | $(html_topics_dir)
+$(html_topics_dir)/%.html: $$(call doc_path,topics/$$*.md) utils/preprocess-markdown.py | $(html_topics_dir)
 	utils/preprocess-markdown.py --suffix .html $< | pandoc -s --to html -o $@ -
-$(html_topics_dir)/%.png: topics/%.png | $(html_topics_dir)
+$(html_topics_dir)/%.png: $$(call doc_path,topics/$$*.png) | $(html_topics_dir)
 	cp $< $@
-$(html_topics_dir)/%.gif: topics/%.gif | $(html_topics_dir)
+$(html_topics_dir)/%.gif: $$(call doc_path,topics/$$*.gif) | $(html_topics_dir)
 	cp $< $@
 
-$(html_commands_dir)/index.html: $(BUILD_DIR)/.commands-per-group.json groups.json utils/build-command-index.py | $(html_commands_dir)
+$(html_commands_dir)/index.html: $(BUILD_DIR)/.commands-per-group.json $(VALKEY_ROOT)/docs/groups.json utils/build-command-index.py | $(html_commands_dir)
 	utils/build-command-index.py --suffix .html \
-	 --groups-json groups.json \
+	 --groups-json $(VALKEY_ROOT)/docs/groups.json \
 	 --commands-per-group-json $(BUILD_DIR)/.commands-per-group.json \
 	 | pandoc -s --to html -o $@ -
-$(html_commands_dir)/%.html: commands/%.md $(VALKEY_ROOT)/src/commands/%.json $(BUILD_DIR)/.commands-per-group.json \
+$(html_commands_dir)/%.html: $$(call doc_path,commands/$$*.md) $(VALKEY_ROOT)/src/commands/%.json $(BUILD_DIR)/.commands-per-group.json \
                              utils/preprocess-markdown.py utils/command_syntax.py
 	utils/preprocess-markdown.py --suffix .html --page-type command \
 	 --commands-per-group-json $(BUILD_DIR)/.commands-per-group.json \
@@ -208,11 +243,11 @@ $(MAN_DIR)/man1 $(MAN_DIR)/man3 $(MAN_DIR)/man5 $(MAN_DIR)/man7:
 man_scripts = utils/preprocess-markdown.py utils/command_syntax.py utils/links-to-man.py
 to_man = pandoc -s --to man - | gzip -
 
-$(MAN_DIR)/man1/valkey-%.1.gz: topics/%.md $(man_scripts)
+$(MAN_DIR)/man1/valkey-%.1.gz: $$(call doc_path,topics/$$*.md) $(man_scripts)
 	utils/preprocess-markdown.py --man --page-type program \
 	 --version $(VERSION) --date $(DATE) \$< \
 	 | utils/links-to-man.py - | $(to_man) > $@
-$(MAN_DIR)/man3/%.3valkey.gz: commands/%.md $(BUILD_DIR)/.commands-per-group.json $(man_scripts)
+$(MAN_DIR)/man3/%.3valkey.gz: $$(call doc_path,commands/$$*.md) $(BUILD_DIR)/.commands-per-group.json $(man_scripts)
 	$(eval VALKEY_ROOTS := $(VALKEY_ROOT) $(VALKEY_JSON_ROOT) $(VALKEY_BLOOM_ROOT) $(VALKEY_SEARCH_ROOT) $(VALKEY_LARGE_OBJECT_ROOT))
 	$(eval FINAL_ROOT := $(firstword $(foreach root,$(VALKEY_ROOTS),$(if $(wildcard $(root)/src/commands/$*.json),$(root)))))
 	$(if $(FINAL_ROOT),,$(eval FINAL_ROOT := $(lastword $(VALKEY_ROOTS))))
@@ -221,22 +256,22 @@ $(MAN_DIR)/man3/%.3valkey.gz: commands/%.md $(BUILD_DIR)/.commands-per-group.jso
 		--commands-per-group-json $(BUILD_DIR)/.commands-per-group.json \
 		--valkey-root $(FINAL_ROOT) $< \
 		| utils/links-to-man.py --is-command-page - | $(to_man) > $@
-$(MAN_DIR)/man5/%.5.gz: topics/%.md $(man_scripts)
+$(MAN_DIR)/man5/%.5.gz: $$(call doc_path,topics/$$*.md) $(man_scripts)
 	utils/preprocess-markdown.py --man --page-type config \
 	 --version $(VERSION) --date $(DATE) $< \
 	 | utils/links-to-man.py - | $(to_man) > $@
-$(MAN_DIR)/man7/valkey-%.7.gz: topics/%.md $(man_scripts)
+$(MAN_DIR)/man7/valkey-%.7.gz: $$(call doc_path,topics/$$*.md) $(man_scripts)
 	utils/preprocess-markdown.py --man --page-type topic \
 	 --version $(VERSION) --date $(DATE) $< \
 	 | utils/links-to-man.py - | $(to_man) > $@
-$(MAN_DIR)/man7/valkey.7.gz: topics/index.md $(man_scripts)
+$(MAN_DIR)/man7/valkey.7.gz: $$(call doc_path,topics/index.md) $(man_scripts)
 	utils/preprocess-markdown.py --man --page-type topic \
 	 --version $(VERSION) --date $(DATE) $< \
 	 | utils/links-to-man.py - | $(to_man) > $@
-$(MAN_DIR)/man7/valkey-commands.7.gz: $(BUILD_DIR)/.commands-per-group.json groups.json utils/build-command-index.py
+$(MAN_DIR)/man7/valkey-commands.7.gz: $(BUILD_DIR)/.commands-per-group.json $(VALKEY_ROOT)/docs/groups.json utils/build-command-index.py
 	utils/build-command-index.py --man \
 	 --version $(VERSION) --date $(DATE) \
-	 --groups-json groups.json \
+	 --groups-json $(VALKEY_ROOT)/docs/groups.json \
 	 --commands-per-group-json $(BUILD_DIR)/.commands-per-group.json \
 	 | $(to_man) > $@
 
@@ -276,23 +311,3 @@ distclean:
 install: install-man
 
 uninstall: uninstall-man
-
-# ---- Modules API Reference ----
-
-.PHONY: generate-modules-api-ref verify-modules-api-ref
-
-generate-modules-api-ref:
-	@git -C $(VALKEY_ROOT) tag -d 8.0.8 2>/dev/null || true
-	ruby $(VALKEY_ROOT)/utils/generate-module-api-doc.rb > topics/modules-api-ref.md
-
-verify-modules-api-ref:
-	@git -C $(VALKEY_ROOT) tag -d 8.0.8 2>/dev/null || true
-	@ruby $(VALKEY_ROOT)/utils/generate-module-api-doc.rb > topics/modules-api-ref.md.tmp
-	@if ! cmp -s topics/modules-api-ref.md topics/modules-api-ref.md.tmp; then \
-		echo "ERROR: topics/modules-api-ref.md does not match generated output from $(VALKEY_ROOT)/src/module.c"; \
-		diff -u topics/modules-api-ref.md topics/modules-api-ref.md.tmp; \
-		rm -f topics/modules-api-ref.md.tmp; \
-		exit 1; \
-	fi
-	@rm -f topics/modules-api-ref.md.tmp
-	@echo "topics/modules-api-ref.md matches $(VALKEY_ROOT)/src/module.c"

@@ -22,6 +22,7 @@ jobs:
       with:
         repository: valkey-io/valkey
         path: valkey
+        fetch-depth: 0
 
     - name: Set up Python
       uses: actions/setup-python@7f4fc3e22c37d6ff65e88745f38bd3157c663f7c # v4.9.1
@@ -31,7 +32,7 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y make pandoc python3-pip
+        sudo apt-get install -y make pandoc python3-pip ruby
         pip3 install pyyaml
 
     - name: Build and install man pages
@@ -74,6 +75,7 @@ jobs:
       with:
         repository: valkey-io/valkey
         path: valkey
+        fetch-depth: 0
 
     - name: Checkout valkey-bloom
       uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
@@ -93,6 +95,12 @@ jobs:
         repository: valkey-io/valkey-large-object
         path: valkey-large-object
 
+    - name: Checkout valkey-ldap
+      uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
+      with:
+        repository: valkey-io/valkey-ldap
+        path: valkey-ldap
+
     - name: Checkout valkey-json
       uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
       with:
@@ -107,7 +115,7 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y make pandoc python3-pip
+        sudo apt-get install -y make pandoc python3-pip ruby
         pip3 install pyyaml
 
     - name: Build and install man pages
@@ -118,6 +126,7 @@ jobs:
              VALKEY_JSON_ROOT=$GITHUB_WORKSPACE/valkey-json     \
              VALKEY_SEARCH_ROOT=$GITHUB_WORKSPACE/valkey-search \
              VALKEY_LARGE_OBJECT_ROOT=$GITHUB_WORKSPACE/valkey-large-object \
+             VALKEY_LDAP_ROOT=$GITHUB_WORKSPACE/valkey-ldap     \
               -j;
 
     - name: Verify man pages build
