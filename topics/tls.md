@@ -190,7 +190,7 @@ Traffic recorded today could be decrypted later by a quantum computer that can
 break the elliptic curve key exchange TLS uses now. Hybrid post-quantum key
 exchange protects against this by combining a classical group such as X25519
 with ML-KEM, the key encapsulation mechanism standardized in NIST FIPS 203.
-The connection stays secure as long as either one holds.
+The connection stays secure as long as either ML-KEM or elliptic curve key exchange are secure.
 
 Valkey uses the key exchange groups provided by the OpenSSL library it was built
 against. OpenSSL 3.5 and later support the hybrid group `X25519MLKEM768` and
