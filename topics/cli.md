@@ -138,6 +138,11 @@ This topic covers the different aspects of `valkey-cli`, starting from the simpl
   See the **ciphers**(1ssl) manpage for more information about the syntax of this string,
   and specifically for TLSv1.3 ciphersuites.
 
+**`--tls-groups`** _list_
+: Sets the list of preferred TLS key exchange groups
+  in order of preference from highest to lowest separated by colon (":").
+  See the **`SSL_CTX_set1_groups_list`**(3ssl) manpage for more information about the syntax of this string.
+
 **`--rdma`**
 : Establish an RDMA connection.
 
