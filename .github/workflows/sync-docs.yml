@@ -5,6 +5,9 @@
 name: Sync docs
 
 on:
+  push:
+    branches:
+      - sync-docs-demo
   schedule:
     - cron: '23 * * * *'
   workflow_dispatch:
@@ -21,11 +24,11 @@ concurrency:
 
 env:
   SOURCES: |
-    valkey-io/valkey unstable nav.yml
+    madolson/valkey docs-sync-demo nav.yml
 
 jobs:
   sync:
-    if: github.repository == 'valkey-io/valkey-doc' || github.event_name == 'workflow_dispatch'
+    if: github.repository == 'valkey-io/valkey-doc' || github.event_name != 'schedule'
     runs-on: ubuntu-latest
     outputs:
       pushed: ${{ steps.sync.outputs.pushed }}
