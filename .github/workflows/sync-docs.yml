@@ -1,0 +1,57 @@
+# Copy docs/ from the code repositories into this repository, which the
+# website and the man pages still build from. Each line of SOURCES is
+# "<owner/repo> <branch> <where its docs/nav.yml goes here>". Add a module's
+# line once its docs/ has merged upstream.
+name: Sync docs
+
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: 'Replaces SOURCES for this run, one "<owner/repo> <ref> <nav path>" per line'
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-docs-${{ github.ref }}
+
+env:
+  SOURCES: |
+    valkey-io/valkey unstable nav.yml
+
+jobs:
+  sync:
+    if: github.repository == 'valkey-io/valkey-doc' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      pushed: ${{ steps.sync.outputs.pushed }}
+    steps:
+      - uses: actions/checkout@a5ac7e51b41094c92402da3b24376905380afc29 # v4.1.6
+        with:
+          fetch-depth: 0
+
+      - id: sync
+        env:
+          SOURCES_INPUT: ${{ inputs.sources }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          before=$(git rev-parse HEAD)
+          while read -r repo ref nav; do
+            if [ -n "$repo" ]; then utils/sync-docs.sh "$repo" "$ref" "$nav"; fi
+          done <<< "${SOURCES_INPUT:-$SOURCES}"
+          if [ "$(git rev-parse HEAD)" != "$before" ]; then
+            git push origin "HEAD:$GITHUB_REF_NAME"
+            echo pushed=true >> "$GITHUB_OUTPUT"
+          fi
+
+  # A push made with GITHUB_TOKEN doesn't trigger trigger-build.yml, so call it.
+  deploy:
+    needs: sync
+    if: needs.sync.outputs.pushed == 'true' && github.repository == 'valkey-io/valkey-doc'
+    uses: ./.github/workflows/trigger-build.yml
+    secrets: inherit
