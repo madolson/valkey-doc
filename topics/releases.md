@@ -59,6 +59,16 @@ You should always upgrade replicas before upgrading primaries in order to ensure
 The Valkey community strives to make as few backwards breaking changes as possible.
 When breaking changes are required, we will also strive to provide a way to mitigate the impact without incurring downtime to your application.
 
+### Rolling downgrades
+
+Starting with Valkey 9.0, you can undo an upgrade with a rolling downgrade, as long as you haven't used any new feature of the newer version, such as a new command, data type, or configuration parameter.
+You can downgrade to an earlier minor version of the same major version, or to any minor version of the immediately previous major version, but not below 9.0.
+For example, you can downgrade from 9.2 to 9.1 or 9.0.
+Once you use a new feature, there are no downgrade guarantees.
+For example, a primary can't send a key of a new data type to an older replica, so the replica's initial sync fails and is retried until the key is removed.
+
+See [Upgrade nodes in a Valkey Cluster](cluster-tutorial.md#upgrade-nodes-in-a-valkey-cluster) for the procedure.
+
 ## Release schedule
 
 The Valkey community typically releases a stable major version once each year.
